@@ -1,27 +1,45 @@
-/*
-	jsrepo 1.31.0
-	Installed from https://reactbits.dev/tailwind/
-	2-5-2025
-*/
+/**
+ * ============================================================================
+ * FILE: frontend/src/blocks/Backgrounds/Waves/Waves.jsx
+ * ============================================================================
+ * Interactive Perlin-noise wave field rendered on a 2D canvas, with "the scan".
+ *
+ * THE WAVES (unchanged behaviour)
+ *  - A cached vertical gradient stroke, violet at the top, iris at the base.
+ *  - A travelling shimmer: line brightness and weight rise and fall across
+ *    the comb so the field breathes while idle.
+ *  - A cursor halo: lines near the pointer brighten and thicken.
+ *  - Device-pixel-ratio scaling, capped at 2x.
+ *
+ * THE SCAN
+ * The headline promises "your resume the way a recruiter's software reads it",
+ * so the background acts that out. A scanner bar sweeps down the field and, as
+ * it passes, the waves straighten into ordered parallel lines — disorder read
+ * into structure — then ripple slowly back to waves in its wake.
+ *
+ * Each point carries a `settle` value from 0 (free wave) to 1 (straight). It
+ * rises quickly as the bar arrives and decays slowly after it leaves, and the
+ * wave displacement is damped by it. The slow decay is what draws the wake.
+ *
+ *   scanMode "idle"    one eased sweep shortly after load, then one roughly
+ *                      every 16 seconds: ambient, not insistent
+ *   scanMode "active"  continuous, steady sweeps while an analysis is running,
+ *                      so the field stays mostly "being read" behind the loader
+ *   scanMode "off"     no scan; used while the report is on screen
+ *
+ * The mode lives in a ref, so changing it never restarts the simulation.
+ *
+ * Performance and accessibility:
+ *  - `prefers-reduced-motion` paints one static frame and never scans.
+ *  - The loop pauses while the tab is hidden.
+ *  - The scan's highlight pass only re-strokes the rows inside the band.
+ * ============================================================================
+ */
 
-import React, { useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import PropTypes from "prop-types";
-Waves.propTypes = {
-  lineColor: PropTypes.string,
-  backgroundColor: PropTypes.string,
-  waveSpeedX: PropTypes.number,
-  waveSpeedY: PropTypes.number,
-  waveAmpX: PropTypes.number,
-  waveAmpY: PropTypes.number,
-  xGap: PropTypes.number,
-  yGap: PropTypes.number,
-  friction: PropTypes.number,
-  tension: PropTypes.number,
-  maxCursorMove: PropTypes.number,
-  style: PropTypes.object, // For inline styles
-  className: PropTypes.string,
-};
 
+/** Vector gradient helper for Perlin noise. */
 class Grad {
   constructor(x, y, z) {
     this.x = x;
@@ -32,21 +50,14 @@ class Grad {
     return this.x * x + this.y * y;
   }
 }
+
 class Noise {
   constructor(seed = 0) {
     this.grad3 = [
-      new Grad(1, 1, 0),
-      new Grad(-1, 1, 0),
-      new Grad(1, -1, 0),
-      new Grad(-1, -1, 0),
-      new Grad(1, 0, 1),
-      new Grad(-1, 0, 1),
-      new Grad(1, 0, -1),
-      new Grad(-1, 0, -1),
-      new Grad(0, 1, 1),
-      new Grad(0, -1, 1),
-      new Grad(0, 1, -1),
-      new Grad(0, -1, -1),
+      new Grad(1, 1, 0), new Grad(-1, 1, 0), new Grad(1, -1, 0),
+      new Grad(-1, -1, 0), new Grad(1, 0, 1), new Grad(-1, 0, 1),
+      new Grad(1, 0, -1), new Grad(-1, 0, -1), new Grad(0, 1, 1),
+      new Grad(0, -1, 1), new Grad(0, 1, -1), new Grad(0, -1, -1),
     ];
     this.p = [
       151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225,
@@ -75,8 +86,7 @@ class Noise {
     seed = Math.floor(seed);
     if (seed < 256) seed |= seed << 8;
     for (let i = 0; i < 256; i++) {
-      let v =
-        i & 1 ? this.p[i] ^ (seed & 255) : this.p[i] ^ ((seed >> 8) & 255);
+      const v = i & 1 ? this.p[i] ^ (seed & 255) : this.p[i] ^ ((seed >> 8) & 255);
       this.perm[i] = this.perm[i + 256] = v;
       this.gradP[i] = this.gradP[i + 256] = this.grad3[v % 12];
     }
@@ -88,8 +98,8 @@ class Noise {
     return (1 - t) * a + t * b;
   }
   perlin2(x, y) {
-    let X = Math.floor(x),
-      Y = Math.floor(y);
+    let X = Math.floor(x);
+    let Y = Math.floor(y);
     x -= X;
     y -= Y;
     X &= 255;
@@ -99,66 +109,108 @@ class Noise {
     const n10 = this.gradP[X + 1 + this.perm[Y]].dot2(x - 1, y);
     const n11 = this.gradP[X + 1 + this.perm[Y + 1]].dot2(x - 1, y - 1);
     const u = this.fade(x);
-    return this.lerp(
-      this.lerp(n00, n10, u),
-      this.lerp(n01, n11, u),
-      this.fade(y)
-    );
+    return this.lerp(this.lerp(n00, n10, u), this.lerp(n01, n11, u), this.fade(y));
   }
 }
 
+/** Tuning for the scan. Distances are CSS pixels, rates are per frame. */
+const SCAN = {
+  bandHalf: 70, // half-height of the lit band
+  settleRadius: 115, // distance from the bar at which points begin to straighten
+  settleStrength: 0.88, // 1 would be perfectly straight inside the band
+  enterRate: 0.2, // how fast points straighten as the bar arrives
+  exitRate: 0.016, // how slowly they relax afterwards: the wake
+  firstSweepDelayMs: 450,
+  idleSweepMs: 6800,
+  idleRestMs: 9500,
+  activeSweepMs: 2400,
+};
+
+const easeInOutSine = (p) => -(Math.cos(Math.PI * p) - 1) / 2;
+
 export default function Waves({
-  lineColor = "black",
+  lineColor = "rgba(139, 92, 246, 0.62)",
+  lineColorEnd = "rgba(91, 74, 224, 0.30)",
   backgroundColor = "transparent",
   waveSpeedX = 0.0125,
   waveSpeedY = 0.005,
   waveAmpX = 32,
   waveAmpY = 16,
-  xGap = 10,
+  xGap = 12,
   yGap = 32,
   friction = 0.925,
   tension = 0.005,
   maxCursorMove = 100,
+  /** Peak extra brightness applied to lines sitting under the pointer. */
+  cursorGlow = 0.55,
+  /** Half-width, in px, of the pointer's brightening halo. */
+  glowRadius = 260,
+  /** "idle" | "active" | "off" — see the file header. */
+  scanMode = "idle",
   style = {},
   className = "",
 }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
+  const gradientRef = useRef(null);
   const boundingRef = useRef({ width: 0, height: 0, left: 0, top: 0 });
   const noiseRef = useRef(new Noise(Math.random()));
   const linesRef = useRef([]);
   const mouseRef = useRef({
-    x: -10,
-    y: 0,
-    lx: 0,
-    ly: 0,
-    sx: 0,
-    sy: 0,
-    v: 0,
-    vs: 0,
-    a: 0,
-    set: false,
+    x: -9999, y: -9999, lx: 0, ly: 0, sx: -9999, sy: -9999,
+    v: 0, vs: 0, a: 0, set: false,
   });
+  const scanModeRef = useRef(scanMode);
+  const scanT0Ref = useRef(0);
+
+  // Declared before the main effect so the clock is set before the loop's
+  // first frame. A mode change restarts the sweep from the top of the page
+  // without touching the simulation.
+  useEffect(() => {
+    scanModeRef.current = scanMode;
+    const now = performance.now();
+    scanT0Ref.current = scanMode === "active" ? now : now + SCAN.firstSweepDelayMs;
+  }, [scanMode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
-    ctxRef.current = canvas.getContext("2d");
-    if (!ctxRef.current) return;
 
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+    ctxRef.current = ctx;
+
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ---- sizing -------------------------------------------------------- */
     function setSize() {
-      boundingRef.current = container.getBoundingClientRect();
-      canvas.width = boundingRef.current.width;
-      canvas.height = boundingRef.current.height;
+      const rect = container.getBoundingClientRect();
+      boundingRef.current = rect;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = `${rect.width}px`;
+      canvas.style.height = `${rect.height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const g = ctx.createLinearGradient(0, 0, 0, rect.height);
+      g.addColorStop(0, "rgba(139, 92, 246, 0)");
+      g.addColorStop(0.18, lineColor);
+      g.addColorStop(0.62, lineColorEnd);
+      g.addColorStop(1, "rgba(91, 74, 224, 0)");
+      gradientRef.current = g;
     }
 
     function setLines() {
       const { width, height } = boundingRef.current;
       linesRef.current = [];
-      const oWidth = width + 200,
-        oHeight = height + 30;
+      const oWidth = width + 200;
+      const oHeight = height + 30;
       const totalLines = Math.ceil(oWidth / xGap);
       const totalPoints = Math.ceil(oHeight / yGap);
       const xStart = (width - xGap * totalLines) / 2;
@@ -171,16 +223,43 @@ export default function Waves({
             y: yStart + yGap * j,
             wave: { x: 0, y: 0 },
             cursor: { x: 0, y: 0, vx: 0, vy: 0 },
+            settle: 0,
           });
         }
         linesRef.current.push(pts);
       }
     }
 
-    function movePoints(time) {
+    /* ---- scan clock ---------------------------------------------------- */
+    /** Where the scan bar is at `now`, or null when it is resting or off. */
+    function scanYAt(now) {
+      const mode = scanModeRef.current;
+      if (mode === "off" || reduceMotion) return null;
+
+      const elapsed = now - scanT0Ref.current;
+      if (elapsed < 0) return null;
+
+      const from = -SCAN.bandHalf;
+      const to = boundingRef.current.height + SCAN.bandHalf;
+
+      if (mode === "active") {
+        // Linear: a steady, machine-like pass while the analysis runs.
+        const p = (elapsed % SCAN.activeSweepMs) / SCAN.activeSweepMs;
+        return from + (to - from) * p;
+      }
+
+      const period = SCAN.idleSweepMs + SCAN.idleRestMs;
+      const e = elapsed % period;
+      if (e > SCAN.idleSweepMs) return null;
+      return from + (to - from) * easeInOutSine(e / SCAN.idleSweepMs);
+    }
+
+    /* ---- simulation ---------------------------------------------------- */
+    function movePoints(time, scanY) {
       const lines = linesRef.current;
       const mouse = mouseRef.current;
       const noise = noiseRef.current;
+
       lines.forEach((pts) => {
         pts.forEach((p) => {
           const move =
@@ -188,13 +267,27 @@ export default function Waves({
               (p.x + time * waveSpeedX) * 0.002,
               (p.y + time * waveSpeedY) * 0.0015
             ) * 12;
-          p.wave.x = Math.cos(move) * waveAmpX;
-          p.wave.y = Math.sin(move) * waveAmpY;
 
-          const dx = p.x - mouse.sx,
-            dy = p.y - mouse.sy;
-          const dist = Math.hypot(dx, dy),
-            l = Math.max(175, mouse.vs);
+          // How "read" this point is. Fast in, slow out: the slow decay
+          // behind the bar is the wake of straightened lines.
+          let target = 0;
+          if (scanY !== null) {
+            const d = Math.abs(p.y - scanY);
+            if (d < SCAN.settleRadius) {
+              const u = 1 - d / SCAN.settleRadius;
+              target = u * u * (3 - 2 * u);
+            }
+          }
+          p.settle += (target - p.settle) * (target > p.settle ? SCAN.enterRate : SCAN.exitRate);
+          const damp = 1 - p.settle * SCAN.settleStrength;
+
+          p.wave.x = Math.cos(move) * waveAmpX * damp;
+          p.wave.y = Math.sin(move) * waveAmpY * damp;
+
+          const dx = p.x - mouse.sx;
+          const dy = p.y - mouse.sy;
+          const dist = Math.hypot(dx, dy);
+          const l = Math.max(175, mouse.vs);
           if (dist < l) {
             const s = 1 - dist / l;
             const f = Math.cos(dist * 0.001) * s;
@@ -209,14 +302,8 @@ export default function Waves({
           p.cursor.x += p.cursor.vx * 2;
           p.cursor.y += p.cursor.vy * 2;
 
-          p.cursor.x = Math.min(
-            maxCursorMove,
-            Math.max(-maxCursorMove, p.cursor.x)
-          );
-          p.cursor.y = Math.min(
-            maxCursorMove,
-            Math.max(-maxCursorMove, p.cursor.y)
-          );
+          p.cursor.x = Math.min(maxCursorMove, Math.max(-maxCursorMove, p.cursor.x));
+          p.cursor.y = Math.min(maxCursorMove, Math.max(-maxCursorMove, p.cursor.y));
         });
       });
     }
@@ -227,40 +314,130 @@ export default function Waves({
       return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
     }
 
-    function drawLines() {
+    /* ---- paint --------------------------------------------------------- */
+    function drawLines(time, scanY) {
       const { width, height } = boundingRef.current;
-      const ctx = ctxRef.current;
-      if (!ctx) return;
-      ctx.clearRect(0, 0, width, height);
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = lineColor;
+      const mouse = mouseRef.current;
 
-      linesRef.current.forEach((points) => {
-        if (points.length < 2) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = gradientRef.current || lineColor;
+      ctx.lineCap = "round";
+
+      const lines = linesRef.current;
+      const pointerActive = mouse.sx > -9000;
+
+      for (let i = 0; i < lines.length; i++) {
+        const points = lines[i];
+        if (points.length < 2) continue;
+
+        const phase = i * 0.075 - time * 0.00028;
+        const breath = 0.5 + 0.5 * Math.sin(phase);
+        let alpha = 0.46 + 0.54 * breath;
+        let weight = 0.8 + 0.55 * breath;
+
+        if (pointerActive && cursorGlow > 0) {
+          const lineX = points[0].x;
+          const prox = 1 - Math.min(1, Math.abs(lineX - mouse.sx) / glowRadius);
+          if (prox > 0) {
+            const eased = prox * prox;
+            alpha += cursorGlow * eased;
+            weight += 0.65 * eased;
+          }
+        }
+
+        ctx.globalAlpha = Math.min(1, alpha);
+        ctx.lineWidth = weight;
+
         ctx.beginPath();
         const p0 = moved(points[0], true);
         ctx.moveTo(p0.x, p0.y);
-
-        for (let i = 0; i < points.length - 1; i++) {
-          const p1 = moved(points[i], true);
-          const p2 = moved(points[i + 1], true);
-          const xc = (p1.x + p2.x) / 2;
-          const yc = (p1.y + p2.y) / 2;
-          ctx.quadraticCurveTo(p1.x, p1.y, xc, yc);
+        for (let j = 0; j < points.length - 1; j++) {
+          const p1 = moved(points[j], true);
+          const p2 = moved(points[j + 1], true);
+          ctx.quadraticCurveTo(p1.x, p1.y, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
         }
         ctx.stroke();
-      });
+      }
+
+      ctx.globalAlpha = 1;
+      if (scanY !== null) drawScan(scanY);
     }
 
-    let animId;
+    /**
+     * The bar itself: a soft wash of light, the rows it is passing over
+     * re-stroked bright, and a hairline rule faded at the page edges. The
+     * re-stroke follows the exact same curve construction as the main pass,
+     * so the bright segments sit precisely on the lines beneath them.
+     */
+    function drawScan(scanY) {
+      const { width } = boundingRef.current;
+      const h = SCAN.bandHalf;
+      const lines = linesRef.current;
+      if (!lines.length) return;
+
+      // 1. wash
+      const washTop = scanY - h * 1.8;
+      const wash = ctx.createLinearGradient(0, washTop, 0, scanY + h * 1.8);
+      wash.addColorStop(0, "rgba(139, 92, 246, 0)");
+      wash.addColorStop(0.5, "rgba(139, 92, 246, 0.08)");
+      wash.addColorStop(1, "rgba(139, 92, 246, 0)");
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, washTop, width, h * 3.6);
+
+      // 2. lit rows. All lines share the same row spacing, so the index range
+      //    inside the band is computed once from the first line.
+      const margin = waveAmpY + yGap;
+      const rows = lines[0];
+      let j0 = 0;
+      while (j0 < rows.length && rows[j0].y < scanY - h - margin) j0++;
+      let j1 = j0;
+      while (j1 < rows.length - 1 && rows[j1].y < scanY + h + margin) j1++;
+      if (j1 - j0 < 1) return;
+
+      const lit = ctx.createLinearGradient(0, scanY - h, 0, scanY + h);
+      lit.addColorStop(0, "rgba(222, 212, 255, 0)");
+      lit.addColorStop(0.5, "rgba(234, 226, 255, 0.95)");
+      lit.addColorStop(1, "rgba(222, 212, 255, 0)");
+      ctx.strokeStyle = lit;
+      ctx.lineWidth = 1.2;
+
+      for (let i = 0; i < lines.length; i++) {
+        const points = lines[i];
+        ctx.beginPath();
+        let prevMid = null;
+        for (let j = Math.max(0, j0 - 1); j < j1 && j < points.length - 1; j++) {
+          const cur = moved(points[j], true);
+          const next = moved(points[j + 1], true);
+          const mid = { x: (cur.x + next.x) / 2, y: (cur.y + next.y) / 2 };
+          if (prevMid === null) ctx.moveTo(mid.x, mid.y);
+          else ctx.quadraticCurveTo(cur.x, cur.y, mid.x, mid.y);
+          prevMid = mid;
+        }
+        if (prevMid) ctx.stroke();
+      }
+
+      // 3. rule
+      const rule = ctx.createLinearGradient(0, 0, width, 0);
+      rule.addColorStop(0, "rgba(234, 226, 255, 0)");
+      rule.addColorStop(0.2, "rgba(234, 226, 255, 0.3)");
+      rule.addColorStop(0.8, "rgba(234, 226, 255, 0.3)");
+      rule.addColorStop(1, "rgba(234, 226, 255, 0)");
+      ctx.fillStyle = rule;
+      ctx.fillRect(0, Math.round(scanY), width, 1);
+    }
+
+    /* ---- loop ---------------------------------------------------------- */
+    let animId = null;
+    let running = false;
+
     function tick(t) {
       const mouse = mouseRef.current;
 
       mouse.sx += (mouse.x - mouse.sx) * 0.1;
       mouse.sy += (mouse.y - mouse.sy) * 0.1;
 
-      const dx = mouse.x - mouse.lx,
-        dy = mouse.y - mouse.ly;
+      const dx = mouse.x - mouse.lx;
+      const dy = mouse.y - mouse.ly;
       const d = Math.hypot(dx, dy);
       mouse.v = d;
       mouse.vs += (d - mouse.vs) * 0.1;
@@ -269,28 +446,47 @@ export default function Waves({
       mouse.ly = mouse.y;
       mouse.a = Math.atan2(dy, dx);
 
-      movePoints(t);
-      drawLines();
+      const scanY = scanYAt(t);
+      movePoints(t, scanY);
+      drawLines(t, scanY);
       animId = requestAnimationFrame(tick);
     }
 
+    function start() {
+      if (running || reduceMotion) return;
+      running = true;
+      animId = requestAnimationFrame(tick);
+    }
+
+    function stop() {
+      running = false;
+      if (animId) cancelAnimationFrame(animId);
+      animId = null;
+    }
+
+    function paintStatic() {
+      movePoints(0, null);
+      drawLines(0, null);
+    }
+
+    /* ---- events -------------------------------------------------------- */
+    let resizeId = null;
     function onResize() {
-      setSize();
-      setLines();
+      if (resizeId) cancelAnimationFrame(resizeId);
+      resizeId = requestAnimationFrame(() => {
+        setSize();
+        setLines();
+        if (!running) paintStatic();
+      });
     }
-    function onMouseMove(e) {
-      updateMouse(e.pageX, e.pageY);
-    }
-    function onTouchMove(e) {
-      if (!e.touches || !e.touches[0]) return;
-      const touch = e.touches[0];
-      updateMouse(touch.clientX, touch.clientY);
-    }
-    function updateMouse(x, y) {
+
+    // The container is position:fixed, so pointer coordinates are already in
+    // viewport space; no scroll offset is added.
+    function updateMouse(clientX, clientY) {
       const mouse = mouseRef.current;
       const b = boundingRef.current;
-      mouse.x = x - b.left;
-      mouse.y = y - b.top + window.scrollY;
+      mouse.x = clientX - b.left;
+      mouse.y = clientY - b.top;
       if (!mouse.set) {
         mouse.sx = mouse.x;
         mouse.sy = mouse.y;
@@ -300,44 +496,78 @@ export default function Waves({
       }
     }
 
+    function onMouseMove(e) {
+      updateMouse(e.clientX, e.clientY);
+    }
+    function onTouchMove(e) {
+      const touch = e.touches && e.touches[0];
+      if (touch) updateMouse(touch.clientX, touch.clientY);
+    }
+    function onMouseLeave() {
+      const mouse = mouseRef.current;
+      mouse.x = -9999;
+      mouse.y = -9999;
+    }
+    function onVisibility() {
+      if (document.hidden) stop();
+      else start();
+    }
+
     setSize();
     setLines();
-    animId = requestAnimationFrame(tick);
+
+    if (reduceMotion) paintStatic();
+    else start();
+
     window.addEventListener("resize", onResize);
     window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: true });
+    document.addEventListener("mouseleave", onMouseLeave);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (animId) cancelAnimationFrame(animId);
+      stop();
+      if (resizeId) cancelAnimationFrame(resizeId);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("mouseleave", onMouseLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [
-    lineColor,
-    backgroundColor,
-    waveSpeedX,
-    waveSpeedY,
-    waveAmpX,
-    waveAmpY,
-    friction,
-    tension,
-    maxCursorMove,
-    xGap,
-    yGap,
+    lineColor, lineColorEnd, backgroundColor, waveSpeedX, waveSpeedY,
+    waveAmpX, waveAmpY, friction, tension, maxCursorMove, xGap, yGap,
+    cursorGlow, glowRadius,
   ]);
 
   return (
     <div
       ref={containerRef}
-      style={{
-        backgroundColor,
-        ...style,
-      }}
+      aria-hidden="true"
+      style={{ backgroundColor, ...style }}
       className={`absolute top-0 left-0 w-full h-full overflow-hidden ${className}`}
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
     </div>
   );
 }
- 
+
+Waves.propTypes = {
+  lineColor: PropTypes.string,
+  lineColorEnd: PropTypes.string,
+  backgroundColor: PropTypes.string,
+  waveSpeedX: PropTypes.number,
+  waveSpeedY: PropTypes.number,
+  waveAmpX: PropTypes.number,
+  waveAmpY: PropTypes.number,
+  xGap: PropTypes.number,
+  yGap: PropTypes.number,
+  friction: PropTypes.number,
+  tension: PropTypes.number,
+  maxCursorMove: PropTypes.number,
+  cursorGlow: PropTypes.number,
+  glowRadius: PropTypes.number,
+  scanMode: PropTypes.oneOf(["idle", "active", "off"]),
+  style: PropTypes.object,
+  className: PropTypes.string,
+};

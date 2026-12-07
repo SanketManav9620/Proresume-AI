@@ -1,84 +1,99 @@
-import React from "react";
+/**
+ * ============================================================================
+ * FILE: frontend/src/components/dashboard/SkillsAssessment.jsx
+ * ============================================================================
+ * Skills you have, skills you are missing, and what to work on.
+ *
+ * Two changes beyond the palette:
+ *  - `improvement_areas` were rendered as pills alongside the skill tags, but
+ *    they are full sentences ("Quantifying achievement metrics (e.g. %
+ *    performance increase)"). A sentence in a pill wraps badly and reads as a
+ *    tag it is not, so they are a list now.
+ *  - Three columns previously carried three saturated accent colours at equal
+ *    weight. Mint and rose are kept because present-versus-missing is a real
+ *    binary worth colour-coding; the third column is neutral.
+ * ============================================================================
+ */
+
 import PropTypes from "prop-types";
-import { Award, CheckCircle, XCircle, Lightbulb } from "lucide-react";
+import { Check, X, ArrowUpRight } from "lucide-react";
+import { Panel } from "./Panel";
+
+const Tags = ({ items, tone, Icon }) =>
+  items?.length ? (
+    <ul className="flex flex-wrap gap-2">
+      {items.map((item, i) => (
+        <li
+          key={i}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium ${tone}`}
+        >
+          <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.4} />
+          {item}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="text-sm text-dim">None detected</p>
+  );
+
+Tags.propTypes = { items: PropTypes.array, tone: PropTypes.string, Icon: PropTypes.elementType };
 
 export const SkillsAssessment = ({ skillsAnalysis }) => (
-  <div className="bg-[#0e0722]/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-purple-500/30 shadow-lg text-white">
-    <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-3">
-      <Award className="w-7 h-7 text-purple-400" />
-      Skills Assessment
-    </h2>
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {/* Strong Skills */}
-      <div className="bg-black/50 p-6 rounded-2xl border border-emerald-500/20">
-        <h3 className="text-base text-emerald-400 font-bold mb-4 flex items-center gap-2">
-          <CheckCircle className="w-5 h-5" />
-          Strong Skills
+  <Panel
+    title="Skills"
+    description="What your resume already evidences, and what it does not."
+  >
+    <div className="grid gap-4 md:grid-cols-2">
+      <div className="rounded-xl border border-mint/30 bg-mint/[0.06] p-5">
+        <h3 className="mb-4 flex items-baseline gap-2 text-sm font-semibold text-mint">
+          Evidenced
+          <span className="text-xs font-normal text-dim">
+            {skillsAnalysis?.strong_skills?.length || 0}
+          </span>
         </h3>
-        <div className="flex flex-wrap gap-2">
-          {skillsAnalysis?.strong_skills?.length ? (
-            skillsAnalysis.strong_skills.map((skill, i) => (
-              <span
-                key={i}
-                className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm font-semibold text-emerald-300"
-              >
-                {skill}
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-purple-300/50">None detected</span>
-          )}
-        </div>
+        <Tags
+          items={skillsAnalysis?.strong_skills}
+          tone="border-mint/35 bg-mint/10 text-mint"
+          Icon={Check}
+        />
       </div>
 
-      {/* Missing Skills */}
-      <div className="bg-black/50 p-6 rounded-2xl border border-rose-500/20">
-        <h3 className="text-base text-rose-400 font-bold mb-4 flex items-center gap-2">
-          <XCircle className="w-5 h-5" />
-          Missing Skills
+      <div className="rounded-xl border border-rose-500/35 bg-rose-500/[0.07] p-5">
+        <h3 className="mb-4 flex items-baseline gap-2 text-sm font-semibold text-rose-300">
+          Missing for your target roles
+          <span className="text-xs font-normal text-dim">
+            {skillsAnalysis?.missing_skills?.length || 0}
+          </span>
         </h3>
-        <div className="flex flex-wrap gap-2">
-          {skillsAnalysis?.missing_skills?.length ? (
-            skillsAnalysis.missing_skills.map((skill, i) => (
-              <span
-                key={i}
-                className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs sm:text-sm font-semibold text-rose-300"
-              >
-                {skill}
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-purple-300/50">None detected</span>
-          )}
-        </div>
-      </div>
-
-      {/* Improvement Areas */}
-      <div className="bg-black/50 p-6 rounded-2xl border border-amber-500/20">
-        <h3 className="text-base text-amber-400 font-bold mb-4 flex items-center gap-2">
-          <Lightbulb className="w-5 h-5" />
-          Improvement Areas
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {skillsAnalysis?.improvement_areas?.length ? (
-            skillsAnalysis.improvement_areas.map((area, i) => (
-              <span
-                key={i}
-                className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm font-semibold text-amber-300"
-              >
-                {area}
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-purple-300/50">None detected</span>
-          )}
-        </div>
+        <Tags
+          items={skillsAnalysis?.missing_skills}
+          tone="border-rose-500/40 bg-rose-500/10 text-rose-300"
+          Icon={X}
+        />
       </div>
     </div>
-  </div>
+
+    {skillsAnalysis?.improvement_areas?.length > 0 && (
+      <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/[0.07] p-5">
+        <h3 className="mb-3 text-sm font-semibold text-rose-300">Skills to improve</h3>
+        <ul className="space-y-2.5">
+          {skillsAnalysis.improvement_areas.map((area, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-rose-300"
+              >
+                <ArrowUpRight className="h-3 w-3" strokeWidth={2.6} />
+              </span>
+              <span className="text-sm leading-relaxed text-paper/85">{area}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </Panel>
 );
 
 SkillsAssessment.propTypes = {
   skillsAnalysis: PropTypes.object,
 };
- 

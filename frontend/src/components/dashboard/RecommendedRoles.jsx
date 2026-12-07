@@ -1,48 +1,70 @@
-import React from "react";
+/**
+ * ============================================================================
+ * FILE: frontend/src/components/dashboard/RecommendedRoles.jsx
+ * ============================================================================
+ * Roles this resume already fits.
+ *
+ * The match percentage used to be a pill badge, which gave no sense of scale -
+ * 92% and 61% looked equally emphatic. It is now a number plus a bar on a
+ * shared track, so the roles can be compared down the column at a glance.
+ * ============================================================================
+ */
+
 import PropTypes from "prop-types";
-import { Target, CheckCircle } from "lucide-react";
+import { Check } from "lucide-react";
+import { Panel } from "./Panel";
 
 export const RecommendedRoles = ({ roles = [] }) => {
   if (!roles.length) return null;
 
   return (
-    <div className="bg-[#0e0722]/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-purple-500/30 shadow-lg text-white">
-      <h2 className="text-2xl sm:text-3xl font-bold mb-6 flex items-center gap-3">
-        <Target className="w-7 h-7 text-purple-400" />
-        Recommended Career Roles
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {roles.map((role, idx) => (
-          <div
-            key={idx}
-            className="bg-black/60 p-6 rounded-2xl border border-purple-500/20 hover:border-purple-400/60 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="flex justify-between items-start mb-4 gap-2">
-                <h3 className="text-lg font-bold text-white group-hover:text-purple-200 transition-colors">
-                  {role?.title ?? "Target Role"}
+    <Panel
+      title="Roles you already fit"
+      description="Matched on the skills and experience found in your resume."
+    >
+      <div className="grid gap-x-10 md:grid-cols-2">
+        {roles.map((role, idx) => {
+          const match = Math.max(0, Math.min(100, role?.match_percentage ?? 0));
+          return (
+            <article key={idx} className="border-t border-hairline py-5">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="t-card-title text-paper">
+                  {role?.title ?? "Target role"}
                 </h3>
-                <span className="px-3 py-1 bg-purple-500/20 border border-purple-400/40 text-purple-300 rounded-full text-xs font-bold whitespace-nowrap">
-                  {role?.match_percentage ?? 0}% Match
+                <span className="shrink-0 text-sm font-semibold text-violet">
+                  {match}%
                 </span>
               </div>
-              <div className="space-y-2.5 text-xs text-purple-300/90">
-                {role?.key_qualifications?.map((qual, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5" />
-                    <span>{qual}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        ))}
+
+              <span className="mt-3 block h-1 overflow-hidden rounded-full bg-ink-panel">
+                <span
+                  className="block h-full rounded-full bg-violet"
+                  style={{ width: `${match}%` }}
+                />
+              </span>
+
+              {role?.key_qualifications?.length > 0 && (
+                <ul className="mt-4 space-y-2">
+                  {role.key_qualifications.map((qual, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <Check
+                        className="mt-[3px] h-3.5 w-3.5 shrink-0 text-mint"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm leading-relaxed text-muted">{qual}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          );
+        })}
       </div>
-    </div>
+    </Panel>
   );
 };
 
 RecommendedRoles.propTypes = {
   roles: PropTypes.array,
 };
- 

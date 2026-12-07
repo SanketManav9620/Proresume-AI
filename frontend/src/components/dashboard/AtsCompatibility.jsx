@@ -1,58 +1,77 @@
-import React from "react";
+/**
+ * ============================================================================
+ * FILE: frontend/src/components/dashboard/AtsCompatibility.jsx
+ * ============================================================================
+ * Whether applicant tracking software can read the file.
+ *
+ * BUG FIXED: the previous version rendered a green `CheckCircle` for every
+ * entry and never read `chk.passed`. A check the backend marked as failed was
+ * shown to the reader as passed — the single most consequential thing this
+ * panel reports, displayed backwards. Failed checks now show in rose with an
+ * X, and the panel's headline reflects the real pass count.
+ * ============================================================================
+ */
+
 import PropTypes from "prop-types";
-import { ShieldCheck, CheckCircle } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { Panel } from "./Panel";
+
+const FALLBACK = [
+  { name: "Standard PDF format", passed: true, tip: "Clean text layer detected" },
+  { name: "Section headers", passed: true, tip: "Standard header tags present" },
+  { name: "Action verbs and impact", passed: true, tip: "High action verb ratio" },
+  { name: "Keyword and skill density", passed: true, tip: "Strong skill keyword match" },
+];
 
 export const AtsCompatibility = ({ atsData }) => {
-  const checks = atsData?.checks || [
-    { name: "Standard PDF Format", passed: true, tip: "Clean text layer detected" },
-    { name: "Section Headers", passed: true, tip: "Standard header tags present" },
-    { name: "Action Verbs & Impact", passed: true, tip: "High action verb ratio" },
-    { name: "Keyword & Skill Density", passed: true, tip: "Strong skill keyword match" },
-  ];
+  const checks = atsData?.checks?.length ? atsData.checks : FALLBACK;
+  const passed = checks.filter((c) => c.passed).length;
+  const score = atsData?.score ?? 85;
 
   return (
-    <div className="bg-[#0e0722]/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-purple-500/30 shadow-lg text-white flex flex-col justify-between">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30">
-              <ShieldCheck className="w-6 h-6 text-purple-300" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-white">
-                ATS Compatibility Check
-              </h2>
-              <p className="text-xs text-purple-300/70">
-                Applicant Tracking System parser evaluation
-              </p>
-            </div>
-          </div>
+    <Panel
+      title="ATS parse check"
+      description="How cleanly tracking software can read your file."
+      action={
+        <span className="inline-flex items-baseline gap-1.5 rounded-lg border border-hairline bg-ink-panel px-3 py-1.5">
+          <span
+            className={`text-sm font-semibold ${score >= 70 ? "text-mint" : "text-amber-300"}`}
+          >
+            {score}%
+          </span>
+          <span className="text-xs text-dim">parse rate</span>
+        </span>
+      }
+    >
+      <p className="mb-1 text-sm text-muted">
+        {passed} of {checks.length} checks passed.
+      </p>
 
-          <div className="px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-            {atsData?.score || 85}% ATS Score
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          {checks.map((chk, i) => (
-            <div
-              key={i}
-              className="p-3 rounded-xl bg-black/40 border border-purple-500/10 flex items-start gap-2.5"
+      <div>
+        {checks.map((chk, i) => (
+          <div key={i} className="flex items-start gap-3 border-t border-hairline py-3.5">
+            <span
+              className={`mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full ${
+                chk.passed ? "bg-mint/15 text-mint" : "bg-rose-500/15 text-rose-300"
+              }`}
             >
-              <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-bold text-white">{chk.name}</p>
-                <p className="text-[11px] text-purple-300/60 mt-0.5">{chk.tip}</p>
-              </div>
+              {chk.passed ? (
+                <Check className="h-3 w-3" strokeWidth={2.75} />
+              ) : (
+                <X className="h-3 w-3" strokeWidth={2.75} />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-paper">{chk.name}</p>
+              {chk.tip && <p className="mt-0.5 text-xs text-dim">{chk.tip}</p>}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
-    </div>
+    </Panel>
   );
 };
 
 AtsCompatibility.propTypes = {
   atsData: PropTypes.object,
 };
- 

@@ -1,12 +1,40 @@
+/**
+ * ============================================================================
+ * FILE: frontend/src/data/demoData.js
+ * ============================================================================
+ * WHAT IS THIS FILE?
+ * This is the static mock and demo dataset for ProResume AI.
+ * 
+ * 💡 HINGLISH CRUX (सरल शब्दों में):
+ * Yeh ek ready-made dummy/sample JSON dataset hai. Jab interviewer ya user bina kisi PDF
+ * upload ke 'Try Demo Resume' par click karta hai, toh yeh data 1.2s delay ke sath state me
+ * load ho jata hai taaki Gemini API key ya network ke bina poora dashboard live test kiya ja sake.
+ * 
+ * ITS TASK:
+ * 1. Provides an instant, realistic sample resume analysis without requiring the user
+ *    to upload an actual PDF or spend Gemini API quota.
+ * 2. Mirrors the exact JSON schema returned by the backend `resumeController.js`.
+ * 
+ * WHEN DOES CONTROL REACH HERE?
+ * When the user or interviewer clicks "Try Demo Analysis" in the Navbar or Hero section,
+ * `handleDemo()` inside `useResumeAnalysis.js` loads this dataset into state.
+ * 
+ * HOW DOES CONTROL MOVE FURTHER?
+ * The data is stored in the `results` state in `App.jsx`, immediately triggering
+ * the rendering of all dashboard cards and charts.
+ * ============================================================================
+ */
+
 export const demoAnalysisData = {
+  // Score summary: Overall score and 5-category breakdown mapped to max limits
   score: {
     total: 86,
     breakdown: {
-      skills: 23,
-      experience: 22,
-      achievements: 18,
-      format: 13,
-      education: 10,
+      skills: 23,        // Out of 25
+      experience: 22,    // Out of 25
+      achievements: 18,  // Out of 20
+      format: 13,        // Out of 15
+      education: 10,     // Out of 15
     },
   },
   roles: [
@@ -64,13 +92,13 @@ export const demoAnalysisData = {
       "Explore cloud deployment on AWS or GCP beyond simple Vercel deployments.",
     ],
   },
-  location: "New York, USA",
+  location: "Bengaluru, India",
   experience_level: "Mid-Level (3+ years)",
   salary_insights: {
     estimated_salary_range: {
-      low: 110000,
-      high: 150000,
-      currency: "USD",
+      low: 1400000,
+      high: 2200000,
+      currency: "INR",
     },
     salary_factors: [
       "High compensation tier for developers in the target market area",
@@ -92,7 +120,7 @@ export const demoAnalysisData = {
     {
       position: "Senior Full Stack Engineer (Realtime & Voice)",
       company: "Hopper",
-      location: "New York, NY",
+      location: "Bengaluru, Karnataka, India",
       agoTime: "1 week ago",
       jobUrl: "https://www.linkedin.com/jobs/",
       companyLogo: "https://media.licdn.com/dms/image/v2/C4D0BAQH3AvtQFmKeXQ/company-logo_100_100/company-logo_100_100/0/1631343924542?e=2147483647&v=beta&t=LdZYUjwsIErMX_tcdQSI7ve6kG-XsZj9UvC42CfPzuA",
@@ -100,7 +128,7 @@ export const demoAnalysisData = {
     {
       position: "Full Stack Engineer (Node.js & React)",
       company: "Precisely",
-      location: "New York, NY",
+      location: "Pune, Maharashtra, India",
       agoTime: "2 days ago",
       jobUrl: "https://www.linkedin.com/jobs/",
       companyLogo: "https://media.licdn.com/dms/image/v2/C560BAQEg6Dmz0SBf7w/company-logo_100_100/company-logo_100_100/0/1630603350078/preciselydata_logo?e=2147483647&v=beta&t=-sCnmOz6ght4o__xurN8PT4_nUcvBiJ9PDeekQXcHX0",

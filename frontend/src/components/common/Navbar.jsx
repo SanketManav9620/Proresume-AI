@@ -1,41 +1,91 @@
-import React from "react";
+/**
+ * ============================================================================
+ * FILE: frontend/src/components/common/Navbar.jsx
+ * ============================================================================
+ * Sticky site header.
+ *
+ * Previously this bar carried an "AI Intelligence v2.0" badge and a
+ * "Made by Sanket" tag, which is signage a real product does not put in its
+ * header. Both are gone. The space now does the job a header is for: naming the
+ * product, letting people reach the three sections of the page, and offering
+ * the primary action.
+ *
+ * The border and background only appear once the page has scrolled, so the
+ * header sits transparently over the wave field at rest.
+ * ============================================================================
+ */
+
+import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Sparkles, Play, Heart } from "lucide-react";
+import { Logo } from "./Logo";
 
-export const Navbar = ({ onDemoClick }) => (
-  <header className="sticky top-0 z-40 w-full border-b border-purple-500/20 bg-[#05020f]/85 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between text-white">
-    <div className="flex items-center gap-3">
-      <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/30">
-        <Sparkles className="w-5 h-5 text-purple-400" />
-      </div>
-      <div>
-        <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-purple-200 to-purple-400 bg-clip-text text-transparent">
-          ProResume AI
-        </span>
-        <span className="hidden sm:inline-block ml-2.5 px-2.5 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 uppercase tracking-widest">
-          AI Intelligence v2.0
-        </span>
-      </div>
-    </div>
+const SECTIONS = [
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#whats-inside", label: "What you get" },
+  { href: "#questions", label: "Questions" },
+];
 
-    <div className="flex items-center gap-3">
-      <button
-        onClick={onDemoClick}
-        className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/30 hover:border-purple-400 hover:bg-purple-500/20 text-xs font-semibold text-purple-200 transition-all cursor-pointer"
-      >
-        <Play className="w-3.5 h-3.5 text-purple-400" />
-        Try Demo Analysis
-      </button>
+export const Navbar = ({ onDemoClick, onUploadClick }) => {
+  const [scrolled, setScrolled] = useState(false);
 
-      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs font-medium text-purple-300">
-        <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400/20" />
-        <span>Made by Sanket</span>
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <header
+      className={`sticky top-0 z-40 w-full transition-colors duration-300 ${
+        scrolled
+          ? "border-b border-hairline bg-ink/88 backdrop-blur-xl"
+          : "border-b border-transparent bg-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <a
+          href="#top"
+          className="rounded-lg"
+          aria-label="ProResume AI, back to top"
+        >
+          <Logo />
+        </a>
+
+        <nav aria-label="Page sections" className="hidden items-center gap-1 md:flex">
+          {SECTIONS.map(({ href, label }) => (
+            <a
+              key={href}
+              href={href}
+              className="rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:text-paper"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onDemoClick}
+            className="hidden rounded-xl px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:text-paper sm:inline-flex"
+          >
+            Sample report
+          </button>
+          <button
+            type="button"
+            onClick={onUploadClick}
+            className="inline-flex items-center rounded-xl border border-violet/45 bg-violet/12 px-4 py-2 text-sm font-semibold text-paper transition-colors hover:border-violet hover:bg-violet/22"
+          >
+            Upload resume
+          </button>
+        </div>
       </div>
-    </div>
-  </header>
-);
+    </header>
+  );
+};
 
 Navbar.propTypes = {
   onDemoClick: PropTypes.func,
+  onUploadClick: PropTypes.func,
 };
- 

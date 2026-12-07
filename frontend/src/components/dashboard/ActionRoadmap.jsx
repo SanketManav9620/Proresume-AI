@@ -1,51 +1,57 @@
-import React from "react";
-import { Target } from "lucide-react";
+/**
+ * ============================================================================
+ * FILE: frontend/src/components/dashboard/ActionRoadmap.jsx
+ * ============================================================================
+ * What to fix first.
+ *
+ * BUG FIXED: this component took no props at all and rendered four hardcoded
+ * steps — "Add TypeScript & AWS", "Boosted performance by 35%" — under the
+ * heading "Recommended Action Plan". Every reader saw identical advice about
+ * someone else's resume, presented as if it were about theirs. It is now
+ * driven by the model's own `improvement_tips`, falling back to
+ * `improvement_areas`, and renders nothing at all when there is neither.
+ * Showing nothing is better than showing invented personalisation.
+ *
+ * Numbered markers are kept here because this is a genuine priority order:
+ * the model returns tips ranked by impact, and step 1 really is the one to do
+ * first.
+ * ============================================================================
+ */
 
-export const ActionRoadmap = () => {
-  const steps = [
-    {
-      step: "01",
-      title: "Add Missing Skills",
-      desc: "Incorporate high-demand skills like TypeScript & AWS into project descriptions.",
-    },
-    {
-      step: "02",
-      title: "Quantify Achievements",
-      desc: "Add percentage metrics (e.g. 'Boosted performance by 35%') to bullet points.",
-    },
-    {
-      step: "03",
-      title: "Format Section Headers",
-      desc: "Ensure clean, standard headers for Summary, Skills, Experience, and Education.",
-    },
-    {
-      step: "04",
-      title: "Apply to Target Roles",
-      desc: "Leverage direct position recommendations below to apply.",
-    },
-  ];
+import PropTypes from "prop-types";
+import { Panel } from "./Panel";
+
+const MAX_STEPS = 5;
+
+export const ActionRoadmap = ({ results }) => {
+  const tips =
+    results?.detailed_feedback?.improvement_tips?.length
+      ? results.detailed_feedback.improvement_tips
+      : results?.skills_analysis?.improvement_areas || [];
+
+  if (!tips.length) return null;
+
+  const steps = tips.slice(0, MAX_STEPS);
 
   return (
-    <div className="bg-[#0e0722]/85 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-purple-500/30 shadow-lg text-white space-y-6">
-      <h2 className="text-2xl font-bold flex items-center gap-3">
-        <Target className="w-6 h-6 text-purple-400" />
-        Recommended Action Plan Roadmap
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {steps.map((st, i) => (
-          <div
-            key={i}
-            className="bg-black/50 p-5 rounded-2xl border border-purple-500/20 space-y-2 relative overflow-hidden group hover:border-purple-400/50 transition-all"
-          >
-            <div className="text-3xl font-black text-purple-500/20 group-hover:text-purple-400/30 transition-colors">
-              {st.step}
-            </div>
-            <h3 className="text-sm font-bold text-white">{st.title}</h3>
-            <p className="text-xs text-purple-300/70">{st.desc}</p>
-          </div>
+    <Panel
+      title="What to fix first"
+      description="Ordered by how much each change is likely to move your score."
+    >
+      <ol>
+        {steps.map((tip, i) => (
+          <li key={i} className="flex gap-4 border-t border-hairline py-4">
+            <span className="mt-px w-5 shrink-0 text-sm font-semibold text-violet">
+              {i + 1}
+            </span>
+            <p className="text-sm leading-relaxed text-muted">{tip}</p>
+          </li>
         ))}
-      </div>
-    </div>
+      </ol>
+    </Panel>
   );
 };
- 
+
+ActionRoadmap.propTypes = {
+  results: PropTypes.object,
+};
